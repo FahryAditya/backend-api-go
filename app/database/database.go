@@ -1,8 +1,8 @@
 package database
 
 import (
-	"backend-test/internal/config"
-	"backend-test/internal/model"
+	"backend-test/app/config"
+	"backend-test/app/model"
 	"fmt"
 	"os"
 	"strings"

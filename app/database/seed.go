@@ -1,8 +1,8 @@
 package database
 
 import (
-	"backend-test/internal/model"
-	"backend-test/internal/pkg"
+	"backend-test/app/model"
+	"backend-test/app/pkg"
 	"log"
 	"time"
 

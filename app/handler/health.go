@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"backend-test/internal/response"
+	"backend-test/app/response"
 	"net/http"
 	"runtime"
 	"time"

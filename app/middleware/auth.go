@@ -1,8 +1,8 @@
 package middleware
 
 import (
-	"backend-test/internal/pkg"
-	"backend-test/internal/response"
+	"backend-test/app/pkg"
+	"backend-test/app/response"
 	"context"
 	"net/http"
 	"slices"

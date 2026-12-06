@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"backend-test/internal/model"
-	"backend-test/internal/pkg"
-	"backend-test/internal/response"
+	"backend-test/app/model"
+	"backend-test/app/pkg"
+	"backend-test/app/response"
 	"encoding/json"
 	"net/http"
 

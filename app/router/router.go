@@ -1,11 +1,11 @@
 package router
 
 import (
-	"backend-test/internal/cache"
-	"backend-test/internal/config"
-	"backend-test/internal/handler"
-	mw "backend-test/internal/middleware"
-	"backend-test/internal/response"
+	"backend-test/app/cache"
+	"backend-test/app/config"
+	"backend-test/app/handler"
+	mw "backend-test/app/middleware"
+	"backend-test/app/response"
 	"net/http"
 	"time"
 

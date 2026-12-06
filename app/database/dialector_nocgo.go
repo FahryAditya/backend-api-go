@@ -3,7 +3,7 @@
 package database
 
 import (
-	"backend-test/internal/config"
+	"backend-test/app/config"
 	"errors"
 	"strings"
 

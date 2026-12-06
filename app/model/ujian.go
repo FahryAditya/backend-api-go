@@ -1,7 +1,7 @@
 package model
 
 import (
-	"backend-test/internal/pkg"
+	"backend-test/app/pkg"
 	"time"
 
 	"gorm.io/gorm"

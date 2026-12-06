@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"backend-test/internal/cache"
-	"backend-test/internal/config"
-	"backend-test/internal/database"
-	"backend-test/internal/router"
+	"backend-test/app/cache"
+	"backend-test/app/config"
+	"backend-test/app/database"
+	"backend-test/app/router"
 	"fmt"
 	"log"
 	"net/http"

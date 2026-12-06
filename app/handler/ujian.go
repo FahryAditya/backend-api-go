@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"backend-test/internal/cache"
-	"backend-test/internal/middleware"
-	"backend-test/internal/model"
-	"backend-test/internal/response"
+	"backend-test/app/cache"
+	"backend-test/app/middleware"
+	"backend-test/app/model"
+	"backend-test/app/response"
 	"encoding/json"
 	"errors"
 	"fmt"

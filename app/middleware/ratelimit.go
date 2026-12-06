@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"backend-test/internal/response"
+	"backend-test/app/response"
 	"net"
 	"net/http"
 	"sync"

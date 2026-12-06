@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"backend-test/internal/model"
-	"backend-test/internal/response"
+	"backend-test/app/model"
+	"backend-test/app/response"
 	"errors"
 	"net/http"
 
