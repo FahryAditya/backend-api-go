@@ -47,9 +47,12 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, http.StatusNotFound, map[string]any{
-			"success": false,
-			"message": "Endpoint tidak ditemukan",
-			"path":    r.URL.Path,
+			"success":        false,
+			"message":        "Endpoint tidak ditemukan",
+			"path":           r.URL.Path,
+			"requestURI":     r.RequestURI,
+			"xMatchedPath":   r.Header.Get("X-Matched-Path"),
+			"xNowRouteMatch": r.Header.Get("X-Now-Route-Matches"),
 		})
 	})
 
