@@ -49,8 +49,10 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// Restore original request path when routed via vercel.json rewrite (?__path=/...).
-	if origPath := r.URL.Query().Get("__path"); origPath != "" {
+	// Restore original request path when routed via vercel.json rewrite (?__path=...).
+	q := r.URL.Query()
+	if q.Has("__path") {
+		origPath := q.Get("__path")
 		for strings.HasPrefix(origPath, "//") {
 			origPath = origPath[1:]
 		}
@@ -59,9 +61,11 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 		r.URL.Path = origPath
 		r.URL.RawPath = ""
-		q := r.URL.Query()
 		q.Del("__path")
 		r.URL.RawQuery = q.Encode()
+	} else if r.URL.Path == "/api/index.go" || r.URL.Path == "/api/index" {
+		r.URL.Path = "/"
+		r.URL.RawPath = ""
 	}
 
 	once.Do(initApp)
