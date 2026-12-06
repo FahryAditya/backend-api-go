@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strings"
 	"sync"
 )
 
@@ -49,36 +48,9 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// Restore original request path when Vercel routes via /api/index.go.
 	if r.URL.Path == "/api/index.go" || r.URL.Path == "/api/index" {
-		restored := ""
-		for _, hdr := range []string{"X-Forwarded-Uri", "X-Original-Url", "X-Rewrite-Url", "X-Matched-Path"} {
-			if v := r.Header.Get(hdr); v != "" {
-				if idx := strings.IndexByte(v, '?'); idx != -1 {
-					v = v[:idx]
-				}
-				if v != "/api/index.go" && v != "/api/index" {
-					restored = v
-					break
-				}
-			}
-		}
-		if restored == "" && r.RequestURI != "" {
-			v := r.RequestURI
-			if idx := strings.IndexByte(v, '?'); idx != -1 {
-				v = v[:idx]
-			}
-			if v != "/api/index.go" && v != "/api/index" {
-				restored = v
-			}
-		}
-		if restored != "" {
-			r.URL.Path = restored
-			r.URL.RawPath = ""
-		} else {
-			r.URL.Path = "/"
-			r.URL.RawPath = ""
-		}
+		r.URL.Path = "/"
+		r.URL.RawPath = ""
 	}
 
 	once.Do(initApp)
