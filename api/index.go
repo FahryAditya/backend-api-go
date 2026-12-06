@@ -48,6 +48,14 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
+	// Restore original request path when routed via vercel.json rewrite (?__path=/...).
+	if origPath := r.URL.Query().Get("__path"); origPath != "" {
+		r.URL.Path = origPath
+		q := r.URL.Query()
+		q.Del("__path")
+		r.URL.RawQuery = q.Encode()
+	}
+
 	once.Do(initApp)
 	if initErr != nil {
 		http.Error(w, "service initialization failed: "+initErr.Error(), http.StatusInternalServerError)
