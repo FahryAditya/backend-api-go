@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 )
 
@@ -50,7 +51,14 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 
 	// Restore original request path when routed via vercel.json rewrite (?__path=/...).
 	if origPath := r.URL.Query().Get("__path"); origPath != "" {
+		for strings.HasPrefix(origPath, "//") {
+			origPath = origPath[1:]
+		}
+		if !strings.HasPrefix(origPath, "/") {
+			origPath = "/" + origPath
+		}
 		r.URL.Path = origPath
+		r.URL.RawPath = ""
 		q := r.URL.Query()
 		q.Del("__path")
 		r.URL.RawQuery = q.Encode()
