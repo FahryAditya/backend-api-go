@@ -5,6 +5,8 @@ import (
 	"backend-test/internal/config"
 	"backend-test/internal/database"
 	"backend-test/internal/router"
+	"fmt"
+	"log"
 	"net/http"
 	"sync"
 )
@@ -20,12 +22,14 @@ func initApp() {
 
 	db, err := database.Connect(cfg)
 	if err != nil {
+		log.Printf("database init failed: %v", err)
 		initErr = err
 		return
 	}
 
 	if cfg.SeedOnStart {
 		if err := database.SeedIfEmpty(db); err != nil {
+			log.Printf("database seed failed: %v", err)
 			initErr = err
 			return
 		}
@@ -37,6 +41,13 @@ func initApp() {
 
 // Handler is the Vercel Serverless Function entrypoint for all API routes.
 func Handler(w http.ResponseWriter, r *http.Request) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			log.Printf("panic recovered in Vercel handler: %v", rec)
+			http.Error(w, fmt.Sprintf("internal server error: %v", rec), http.StatusInternalServerError)
+		}
+	}()
+
 	once.Do(initApp)
 	if initErr != nil {
 		http.Error(w, "service initialization failed: "+initErr.Error(), http.StatusInternalServerError)
