@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -224,4 +225,97 @@ func TestEndToEndCBTFlow(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("nilai expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
+}
+
+func TestConcurrentLoginAndExamStart(t *testing.T) {
+	app := setupTestApp(t)
+
+	// Get exam ID & token as admin
+	rec := doJSON(t, app, http.MethodPost, "/api/auth/login", "", map[string]string{
+		"username": "admin",
+		"password": "admin123",
+	})
+	var adminLogin struct {
+		Data struct {
+			Token string `json:"token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &adminLogin)
+
+	rec = doJSON(t, app, http.MethodGet, "/api/ujian", adminLogin.Data.Token, nil)
+	var ujianResp struct {
+		Data []struct {
+			ID    string `json:"id"`
+			Token string `json:"token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &ujianResp)
+	ujianID := ujianResp.Data[0].ID
+	examToken := ujianResp.Data[0].Token
+
+	// Run 12 concurrent student logins + exam starts from the same IP
+	var wg sync.WaitGroup
+	errs := make(chan string, 12)
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			lr := doJSON(t, app, http.MethodPost, "/api/auth/login", "", map[string]string{
+				"username": "siswa1",
+				"password": "siswa123",
+			})
+			if lr.Code != http.StatusOK {
+				errs <- "login status " + http.StatusText(lr.Code)
+				return
+			}
+			var sLogin struct {
+				Data struct {
+					Token string `json:"token"`
+				} `json:"data"`
+			}
+			_ = json.Unmarshal(lr.Body.Bytes(), &sLogin)
+
+			sr := doJSON(t, app, http.MethodPost, "/api/exam/start", sLogin.Data.Token, map[string]string{
+				"ujianId": ujianID,
+				"token":   examToken,
+			})
+			if sr.Code != http.StatusOK {
+				errs <- "exam start status " + http.StatusText(sr.Code)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+
+	for e := range errs {
+		t.Fatalf("concurrent error: %s", e)
+	}
+}
+
+func BenchmarkRootEndpoint(b *testing.B) {
+	cfg := config.Config{
+		Port:        "8080",
+		DBPath:      "file:" + b.Name() + "?mode=memory&cache=shared",
+		JWTSecret:   "bench-secret",
+		SeedOnStart: false,
+		AutoMigrate: true,
+	}
+	db, err := database.Connect(cfg)
+	if err != nil {
+		b.Fatalf("connect db: %v", err)
+	}
+	app := router.New(db, cfg, cache.NewMemoryCache())
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			rec := httptest.NewRecorder()
+			app.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				b.Fatalf("unexpected status %d", rec.Code)
+			}
+		}
+	})
 }

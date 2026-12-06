@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"backend-test/app/cache"
 	"backend-test/app/middleware"
 	"backend-test/app/model"
 	"backend-test/app/response"
@@ -14,11 +15,18 @@ import (
 
 // BankSoalHandler manages question banks and questions.
 type BankSoalHandler struct {
-	db *gorm.DB
+	db    *gorm.DB
+	cache *cache.MemoryCache
 }
 
-func NewBankSoalHandler(db *gorm.DB) *BankSoalHandler {
-	return &BankSoalHandler{db: db}
+func NewBankSoalHandler(db *gorm.DB, cache *cache.MemoryCache) *BankSoalHandler {
+	return &BankSoalHandler{db: db, cache: cache}
+}
+
+func (h *BankSoalHandler) invalidateSoalCache(bankID string) {
+	if h.cache != nil && bankID != "" {
+		h.cache.Delete("banksoal:soal:" + bankID)
+	}
 }
 
 func (h *BankSoalHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -208,6 +216,7 @@ func (h *BankSoalHandler) AddSoal(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Gagal menambah soal")
 		return
 	}
+	h.invalidateSoalCache(bankID)
 	response.OK(w, http.StatusCreated, "Soal ditambahkan", soal)
 }
 
@@ -231,6 +240,7 @@ func (h *BankSoalHandler) ImportSoalBulk(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusBadRequest, "Gagal import soal massal")
 		return
 	}
+	h.invalidateSoalCache(bankID)
 	response.OK(w, http.StatusCreated, "Import soal berhasil", map[string]int{"imported": len(soalList)})
 }
 
@@ -242,11 +252,13 @@ func (h *BankSoalHandler) UpdateSoal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var updatedBankID string
 	err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		var soal model.Soal
 		if err := tx.First(&soal, "id = ?", soalID).Error; err != nil {
 			return err
 		}
+		updatedBankID = soal.BankSoalID
 		if input.Pertanyaan != "" {
 			soal.Pertanyaan = input.Pertanyaan
 		}
@@ -290,11 +302,14 @@ func (h *BankSoalHandler) UpdateSoal(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Gagal memperbarui soal")
 		return
 	}
+	h.invalidateSoalCache(updatedBankID)
 	response.OK(w, http.StatusOK, "Soal diperbarui", nil)
 }
 
 func (h *BankSoalHandler) DeleteSoal(w http.ResponseWriter, r *http.Request) {
 	soalID := chi.URLParam(r, "soalId")
+	var soal model.Soal
+	_ = h.db.WithContext(r.Context()).Select("id", "bank_soal_id").First(&soal, "id = ?", soalID).Error
 	res := h.db.WithContext(r.Context()).Delete(&model.Soal{}, "id = ?", soalID)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "Gagal menghapus soal")
@@ -304,5 +319,6 @@ func (h *BankSoalHandler) DeleteSoal(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusNotFound, "Soal tidak ditemukan")
 		return
 	}
+	h.invalidateSoalCache(soal.BankSoalID)
 	response.OK(w, http.StatusOK, "Soal dihapus", nil)
 }

@@ -86,9 +86,9 @@ func (uk *UjianKelas) BeforeCreate(_ *gorm.DB) error {
 // SesiUjian maps to the `sesi_ujian` table.
 type SesiUjian struct {
 	ID                string     `gorm:"primaryKey;size:36" json:"id"`
-	UjianID           string     `gorm:"uniqueIndex:idx_sesi_ujian_siswa;size:36;not null" json:"ujianId"`
+	UjianID           string     `gorm:"uniqueIndex:idx_sesi_ujian_siswa;index:idx_sesi_ujian_status;size:36;not null" json:"ujianId"`
 	SiswaID           string     `gorm:"uniqueIndex:idx_sesi_ujian_siswa;size:36;not null" json:"siswaId"`
-	Status            StatusSesi `gorm:"size:30;not null;default:BELUM_MULAI;index" json:"status"`
+	Status            StatusSesi `gorm:"size:30;not null;default:BELUM_MULAI;index;index:idx_sesi_ujian_status" json:"status"`
 	WaktuMulai        *time.Time `json:"waktuMulai,omitempty"`
 	WaktuSelesai      *time.Time `json:"waktuSelesai,omitempty"`
 	SisaWaktuDetik    *int       `json:"sisaWaktuDetik,omitempty"`
@@ -116,7 +116,7 @@ func (s *SesiUjian) BeforeCreate(_ *gorm.DB) error {
 // JawabanSiswa maps to the `jawaban_siswa` table.
 type JawabanSiswa struct {
 	ID           string    `gorm:"primaryKey;size:36" json:"id"`
-	SesiUjianID  string    `gorm:"uniqueIndex:idx_jawaban_sesi_soal;size:36;not null" json:"sesiUjianId"`
+	SesiUjianID  string    `gorm:"uniqueIndex:idx_jawaban_sesi_soal;index:idx_jawaban_sesi;size:36;not null" json:"sesiUjianId"`
 	SoalID       string    `gorm:"uniqueIndex:idx_jawaban_sesi_soal;size:36;not null" json:"soalId"`
 	PilihanID    *string   `gorm:"index;size:36" json:"pilihanId,omitempty"`
 	JawabanEssay *string   `gorm:"type:text" json:"jawabanEssay,omitempty"`

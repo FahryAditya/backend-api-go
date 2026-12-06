@@ -7,6 +7,7 @@ import (
 	mw "backend-test/app/middleware"
 	"backend-test/app/response"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -18,16 +19,18 @@ import (
 func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
-	r.Use(middleware.Logger)
+	if os.Getenv("VERCEL") == "" && os.Getenv("LOG_REQUESTS") != "false" {
+		r.Use(middleware.Logger)
+	}
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))
 	r.Use(corsMiddleware)
 
 	healthH := handler.NewHealthHandler(db)
 	authH := handler.NewAuthHandler(db, cfg.JWTSecret)
-	bankH := handler.NewBankSoalHandler(db)
+	bankH := handler.NewBankSoalHandler(db, memCache)
 	ujianH := handler.NewUjianHandler(db, memCache)
-	examH := handler.NewExamHandler(db)
+	examH := handler.NewExamHandler(db, memCache)
 	proctorH := handler.NewProctoringHandler(db, memCache)
 	nilaiH := handler.NewNilaiHandler(db)
 	siswaH := handler.NewSiswaHandler(db)
@@ -36,8 +39,8 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 	adminOrGuru := mw.RequireRole("ADMIN", "GURU")
 	onlySiswa := mw.RequireRole("SISWA")
 
-	authLimiter := mw.RateLimit(30, time.Minute)
-	answerLimiter := mw.RateLimit(120, time.Minute)
+	authLimiter := mw.RateLimit(300, time.Minute)
+	answerLimiter := mw.RateLimitByUserOrIP(60, time.Minute)
 
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		response.OK(w, http.StatusOK, "CBT Sekolah Go API is running", map[string]string{
@@ -54,7 +57,7 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 	})
 
 	r.Route("/api", func(api chi.Router) {
-		api.Use(mw.RateLimit(300, time.Minute))
+		api.Use(mw.RateLimit(3000, time.Minute))
 
 		api.Get("/health", healthH.Check)
 

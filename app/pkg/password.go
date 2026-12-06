@@ -19,6 +19,9 @@ const (
 	saltLen      = 16
 )
 
+// argonSem bounds concurrent Argon2id verifications per instance to prevent RAM spikes on login bursts.
+var argonSem = make(chan struct{}, 8)
+
 // HashPassword hashes a plaintext password using Argon2id in PHC string format.
 func HashPassword(plain string) (string, error) {
 	salt := make([]byte, saltLen)
@@ -36,6 +39,9 @@ func HashPassword(plain string) (string, error) {
 
 // VerifyPassword compares a PHC-encoded Argon2id hash with a plaintext password in constant time.
 func VerifyPassword(encodedHash, plain string) bool {
+	argonSem <- struct{}{}
+	defer func() { <-argonSem }()
+
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false

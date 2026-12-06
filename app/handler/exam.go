@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"backend-test/app/cache"
 	"backend-test/app/middleware"
 	"backend-test/app/model"
 	"backend-test/app/pkg"
 	"backend-test/app/response"
+	"context"
 	"encoding/json"
 	"errors"
 	"math/rand/v2"
@@ -19,11 +21,63 @@ import (
 
 // ExamHandler handles student exam execution, answer saving, violations, and submission.
 type ExamHandler struct {
-	db *gorm.DB
+	db    *gorm.DB
+	cache *cache.MemoryCache
 }
 
-func NewExamHandler(db *gorm.DB) *ExamHandler {
-	return &ExamHandler{db: db}
+func NewExamHandler(db *gorm.DB, cache *cache.MemoryCache) *ExamHandler {
+	return &ExamHandler{db: db, cache: cache}
+}
+
+func (h *ExamHandler) getCachedUjian(ctx context.Context, ujianID string) (*model.Ujian, error) {
+	key := "ujian:" + ujianID
+	if h.cache != nil {
+		if val, ok := h.cache.Get(key); ok {
+			if u, ok := val.(model.Ujian); ok {
+				return &u, nil
+			}
+		}
+	}
+
+	var ujian model.Ujian
+	if err := h.db.WithContext(ctx).Preload("TargetKelas").First(&ujian, "id = ?", ujianID).Error; err != nil {
+		return nil, err
+	}
+	if h.cache != nil {
+		h.cache.Set(key, ujian, 2*time.Minute)
+	}
+	return &ujian, nil
+}
+
+func (h *ExamHandler) getCachedSoal(ctx context.Context, bankSoalID string) ([]model.Soal, error) {
+	key := "banksoal:soal:" + bankSoalID
+	if h.cache != nil {
+		if val, ok := h.cache.Get(key); ok {
+			if list, ok := val.([]model.Soal); ok {
+				cp := make([]model.Soal, len(list))
+				copy(cp, list)
+				return cp, nil
+			}
+		}
+	}
+
+	var soalList []model.Soal
+	err := h.db.WithContext(ctx).
+		Preload("PilihanJawaban", func(db *gorm.DB) *gorm.DB {
+			return db.Order("label asc")
+		}).
+		Where("bank_soal_id = ?", bankSoalID).
+		Order("nomor_urut asc").
+		Find(&soalList).Error
+	if err != nil {
+		return nil, err
+	}
+	if h.cache != nil {
+		h.cache.Set(key, soalList, 10*time.Minute)
+	}
+	cp := make([]model.Soal, len(soalList))
+	copy(cp, soalList)
+	return cp, nil
 }
 
 type examOptionDTO struct {
@@ -55,10 +109,7 @@ func (h *ExamHandler) Start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var ujian model.Ujian
-	err := h.db.WithContext(r.Context()).
-		Preload("TargetKelas").
-		First(&ujian, "id = ?", req.UjianID).Error
+	ujian, err := h.getCachedUjian(r.Context(), req.UjianID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		response.Error(w, http.StatusNotFound, "Ujian tidak ditemukan")
 		return
@@ -120,14 +171,8 @@ func (h *ExamHandler) Start(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var soalList []model.Soal
-	if err := h.db.WithContext(r.Context()).
-		Preload("PilihanJawaban", func(db *gorm.DB) *gorm.DB {
-			return db.Order("label asc")
-		}).
-		Where("bank_soal_id = ?", ujian.BankSoalID).
-		Order("nomor_urut asc").
-		Find(&soalList).Error; err != nil {
+	soalList, err := h.getCachedSoal(r.Context(), ujian.BankSoalID)
+	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Gagal memuat soal ujian")
 		return
 	}
@@ -341,11 +386,8 @@ func (h *ExamHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var soalList []model.Soal
-	if err := h.db.WithContext(r.Context()).
-		Preload("PilihanJawaban").
-		Where("bank_soal_id = ?", sesi.Ujian.BankSoalID).
-		Find(&soalList).Error; err != nil {
+	soalList, err := h.getCachedSoal(r.Context(), sesi.Ujian.BankSoalID)
+	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Gagal memuat kunci jawaban")
 		return
 	}

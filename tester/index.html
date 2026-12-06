@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CBT Go API — Endpoint Tester</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>CBT Go API Tester</h1>
+        <p>Interactive tester untuk seluruh endpoint Backend Go</p>
+      </div>
+    </div>
+    <div class="base-url-bar">
+      <select id="presetUrl">
+        <option value="https://backend-api-go.vercel.app">Production (Vercel)</option>
+        <option value="http://localhost:8080">Local (WSL :8080)</option>
+      </select>
+      <input id="baseUrl" type="text" value="https://backend-api-go.vercel.app" placeholder="https://..." />
+      <button id="btnSmokeTest" class="btn btn-accent">Run Smoke Test</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Sidebar: Auth + Endpoints -->
+    <aside class="sidebar">
+      <section class="card auth-card">
+        <h2>Auth &amp; JWT Token</h2>
+        <div class="quick-roles">
+          <button class="chip" data-user="admin" data-pass="admin123">Admin</button>
+          <button class="chip" data-user="guru" data-pass="guru123">Guru</button>
+          <button class="chip" data-user="siswa1" data-pass="siswa123">Siswa</button>
+        </div>
+        <div class="auth-inputs">
+          <input id="loginUser" type="text" placeholder="Username" value="admin" />
+          <input id="loginPass" type="password" placeholder="Password" value="admin123" />
+          <button id="btnLogin" class="btn btn-primary">Login &amp; Simpan JWT</button>
+        </div>
+        <div class="token-status">
+          <span id="tokenBadge" class="badge badge-muted">Belum login</span>
+          <button id="btnClearToken" class="btn-link">Hapus Token</button>
+        </div>
+      </section>
+
+      <section class="card endpoints-card">
+        <div class="endpoints-header">
+          <h2>Daftar Endpoint</h2>
+          <input id="searchEndpoint" type="search" placeholder="Cari endpoint..." />
+        </div>
+        <div id="endpointList" class="endpoint-list"></div>
+      </section>
+    </aside>
+
+    <!-- Main Workspace: Request Builder + Response + Smoke Results -->
+    <section class="workspace">
+      <div class="card request-card">
+        <div class="request-bar">
+          <span id="reqMethodBadge" class="method GET">GET</span>
+          <input id="reqPath" type="text" value="/api/health" />
+          <button id="btnSend" class="btn btn-primary">Kirim Request</button>
+        </div>
+        <p id="reqDesc" class="req-desc">Cek status database, goroutine, dan pemakaian RAM.</p>
+
+        <div id="pathParamsBox" class="params-box hidden"></div>
+
+        <div class="body-editor">
+          <label for="reqBody">JSON Body (untuk POST / PUT / PATCH)</label>
+          <textarea id="reqBody" rows="8" spellcheck="false" placeholder="{}"></textarea>
+        </div>
+      </div>
+
+      <div class="card response-card">
+        <div class="response-header">
+          <h2>Response</h2>
+          <div class="response-meta">
+            <span id="resStatus" class="badge badge-muted">-</span>
+            <span id="resTime" class="meta-text">- ms</span>
+          </div>
+        </div>
+        <pre id="resOutput" class="code-box">Klik "Kirim Request" atau pilih endpoint di sebelah kiri.</pre>
+      </div>
+
+      <div id="smokeCard" class="card smoke-card hidden">
+        <div class="response-header">
+          <h2>Hasil Smoke Test Otomatis</h2>
+          <span id="smokeSummary" class="badge badge-muted">-</span>
+        </div>
+        <div id="smokeResults" class="smoke-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
