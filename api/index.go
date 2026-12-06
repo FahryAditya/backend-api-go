@@ -49,23 +49,28 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// Restore original request path when routed via vercel.json rewrite (?__path=...).
-	q := r.URL.Query()
-	if q.Has("__path") {
-		origPath := q.Get("__path")
-		for strings.HasPrefix(origPath, "//") {
-			origPath = origPath[1:]
+	// Restore original request path when Vercel routes via /api/index.go.
+	if r.URL.Path == "/api/index.go" || r.URL.Path == "/api/index" {
+		restored := ""
+		for _, hdr := range []string{"X-Forwarded-Uri", "X-Original-Url", "X-Rewrite-Url", "X-Matched-Path"} {
+			if v := r.Header.Get(hdr); v != "" && v != "/api/index.go" && v != "/api/index" {
+				restored = v
+				break
+			}
 		}
-		if !strings.HasPrefix(origPath, "/") {
-			origPath = "/" + origPath
+		if restored == "" && r.RequestURI != "" && r.RequestURI != "/api/index.go" && r.RequestURI != "/api/index" {
+			restored = r.RequestURI
 		}
-		r.URL.Path = origPath
-		r.URL.RawPath = ""
-		q.Del("__path")
-		r.URL.RawQuery = q.Encode()
-	} else if r.URL.Path == "/api/index.go" || r.URL.Path == "/api/index" {
-		r.URL.Path = "/"
-		r.URL.RawPath = ""
+		if restored != "" {
+			if idx := strings.IndexByte(restored, '?'); idx != -1 {
+				restored = restored[:idx]
+			}
+			r.URL.Path = restored
+			r.URL.RawPath = ""
+		} else {
+			r.URL.Path = "/"
+			r.URL.RawPath = ""
+		}
 	}
 
 	once.Do(initApp)
