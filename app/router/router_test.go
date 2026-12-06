@@ -220,10 +220,28 @@ func TestEndToEndCBTFlow(t *testing.T) {
 		t.Fatalf("expected score 100 and isPassed=true, got %+v", submitResp.Data.Result)
 	}
 
-	// 7. Verify admin can read score in /api/nilai/{ujianId}
+	// 7. Verify admin can read score in /api/nilai/{ujianId} and export Excel
 	rec = doJSON(t, app, http.MethodGet, "/api/nilai/"+ujianID, adminToken, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("nilai expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = doJSON(t, app, http.MethodGet, "/api/nilai/"+ujianID+"/export-excel", adminToken, nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "spreadsheetml") {
+		t.Fatalf("export-excel expected 200 xlsx, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	// 8. Verify parse-word & cleanup summary
+	rec = doJSON(t, app, http.MethodPost, "/api/bank-soal/parse-word", adminToken, map[string]any{
+		"rawText": "1. Dasar negara Indonesia adalah?\nA. Pancasila\nB. UUD 1945\nKunci: A",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("parse-word expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = doJSON(t, app, http.MethodGet, "/api/ujian/cleanup/summary", adminToken, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cleanup summary expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

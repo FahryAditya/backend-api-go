@@ -37,6 +37,7 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 
 	authGuard := mw.Auth(cfg.JWTSecret)
 	adminOrGuru := mw.RequireRole("ADMIN", "GURU")
+	onlyAdmin := mw.RequireRole("ADMIN")
 	onlySiswa := mw.RequireRole("SISWA")
 
 	authLimiter := mw.RateLimit(300, time.Minute)
@@ -70,6 +71,7 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 		api.Route("/bank-soal", func(r chi.Router) {
 			r.Use(authGuard, adminOrGuru)
 			r.Get("/", bankH.List)
+			r.Post("/parse-word", bankH.ParseWord)
 			r.Get("/{id}/soal", bankH.GetSoal)
 			r.Post("/", bankH.Create)
 			r.Put("/{id}", bankH.Update)
@@ -86,6 +88,8 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 			r.Group(func(priv chi.Router) {
 				priv.Use(authGuard, adminOrGuru)
 				priv.Post("/", ujianH.Create)
+				priv.Get("/cleanup/summary", ujianH.GetCleanupSummary)
+				priv.With(onlyAdmin).Post("/cleanup", ujianH.CleanupData)
 				priv.Patch("/{id}/start", ujianH.StartExamBank)
 				priv.Patch("/{id}/finish", ujianH.FinishExamBank)
 				priv.Patch("/{id}/token", ujianH.RegenerateToken)
@@ -124,6 +128,7 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 		api.Route("/nilai", func(r chi.Router) {
 			r.Use(authGuard, adminOrGuru)
 			r.Get("/detail/{sesiId}", nilaiH.Detail)
+			r.Get("/{ujianId}/export-excel", nilaiH.ExportExcel)
 			r.Get("/{ujianId}/analisis-soal/{soalId}", nilaiH.AnalisisSoal)
 			r.Get("/", nilaiH.List)
 			r.Get("/{ujianId}", nilaiH.List)
@@ -133,6 +138,7 @@ func New(db *gorm.DB, cfg config.Config, memCache *cache.MemoryCache) http.Handl
 			r.Use(authGuard, adminOrGuru)
 			r.Get("/", siswaH.List)
 			r.Post("/import", siswaH.ImportBulk)
+			r.Post("/parse-excel", siswaH.ParseExcel)
 			r.Delete("/{id}", siswaH.Delete)
 		})
 	})

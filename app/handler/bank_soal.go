@@ -4,6 +4,7 @@ import (
 	"backend-test/app/cache"
 	"backend-test/app/middleware"
 	"backend-test/app/model"
+	"backend-test/app/pkg"
 	"backend-test/app/response"
 	"encoding/json"
 	"errors"
@@ -321,4 +322,43 @@ func (h *BankSoalHandler) DeleteSoal(w http.ResponseWriter, r *http.Request) {
 	}
 	h.invalidateSoalCache(soal.BankSoalID)
 	response.OK(w, http.StatusOK, "Soal dihapus", nil)
+}
+
+func (h *BankSoalHandler) ParseWord(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		FileBase64    string  `json:"fileBase64"`
+		RawText       string  `json:"rawText"`
+		DefaultPoints float64 `json:"defaultPoints"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Format JSON tidak valid")
+		return
+	}
+
+	var extracted string
+	var err error
+	if req.FileBase64 != "" {
+		extracted, err = pkg.ExtractTextFromDocxBase64(req.FileBase64)
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else if req.RawText != "" {
+		extracted = req.RawText
+	} else {
+		response.Error(w, http.StatusBadRequest, "Upload file .docx atau tempel teks soal dari Word terlebih dahulu.")
+		return
+	}
+
+	parsed := pkg.ParseWordQuestions(extracted, req.DefaultPoints)
+	if len(parsed.Questions) == 0 {
+		response.JSON(w, http.StatusBadRequest, map[string]any{
+			"success": false,
+			"message": "Tidak ada butir soal pilihan ganda yang terdeteksi. Pastikan format nomor soal (1. ...) dan pilihan (A. ... B. ...) sesuai.",
+			"data":    parsed,
+		})
+		return
+	}
+
+	response.OK(w, http.StatusOK, "Berhasil membaca soal dari dokumen Word.", parsed)
 }

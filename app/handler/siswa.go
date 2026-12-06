@@ -85,6 +85,23 @@ func (h *SiswaHandler) ImportBulk(w http.ResponseWriter, r *http.Request) {
 	response.OK(w, http.StatusCreated, "Import siswa berhasil", map[string]int{"imported": len(items)})
 }
 
+func (h *SiswaHandler) ParseExcel(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		FileBase64 string `json:"fileBase64"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.FileBase64 == "" {
+		response.Error(w, http.StatusBadRequest, "File Excel tidak valid.")
+		return
+	}
+
+	parsed, err := pkg.ParseExcelStudents(req.FileBase64)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.OK(w, http.StatusOK, "Berhasil membaca data siswa dari Excel", parsed)
+}
+
 func (h *SiswaHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	res := h.db.WithContext(r.Context()).Where("id = ? AND role = ?", id, model.RoleSiswa).Delete(&model.User{})

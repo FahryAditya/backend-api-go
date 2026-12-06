@@ -272,3 +272,129 @@ func (h *UjianHandler) AddClass(w http.ResponseWriter, r *http.Request) {
 	}
 	response.OK(w, http.StatusCreated, "Kelas dibuat", kelas)
 }
+
+func (h *UjianHandler) GetCleanupSummary(w http.ResponseWriter, r *http.Request) {
+	ujianID := r.URL.Query().Get("ujianId")
+	bankSoalID := r.URL.Query().Get("bankSoalId")
+
+	var sesiCount, jawabanCount, siswaCount, kelasCount, emptyKelasCount, soalCount int64
+	sesiQ := h.db.WithContext(r.Context()).Model(&model.SesiUjian{})
+	if ujianID != "" {
+		sesiQ = sesiQ.Where("ujian_id = ?", ujianID)
+	}
+	sesiQ.Count(&sesiCount)
+
+	jawQ := h.db.WithContext(r.Context()).Model(&model.JawabanSiswa{})
+	if ujianID != "" {
+		jawQ = jawQ.Joins("JOIN sesi_ujian su ON su.id = jawaban_siswa.sesi_ujian_id").Where("su.ujian_id = ?", ujianID)
+	}
+	jawQ.Count(&jawabanCount)
+
+	h.db.WithContext(r.Context()).Model(&model.User{}).Where("role = ?", model.RoleSiswa).Count(&siswaCount)
+	h.db.WithContext(r.Context()).Model(&model.Kelas{}).Count(&kelasCount)
+	h.db.WithContext(r.Context()).Model(&model.Kelas{}).
+		Where("NOT EXISTS (SELECT 1 FROM siswa_profiles sp WHERE sp.kelas_id = kelas.id)").
+		Count(&emptyKelasCount)
+
+	soalQ := h.db.WithContext(r.Context()).Model(&model.Soal{})
+	if bankSoalID != "" {
+		soalQ = soalQ.Where("bank_soal_id = ?", bankSoalID)
+	}
+	soalQ.Count(&soalCount)
+
+	response.OK(w, http.StatusOK, "OK", map[string]int64{
+		"sesiCount":       sesiCount,
+		"jawabanCount":    jawabanCount,
+		"siswaCount":      siswaCount,
+		"kelasCount":      kelasCount,
+		"emptyKelasCount": emptyKelasCount,
+		"soalCount":       soalCount,
+	})
+}
+
+func (h *UjianHandler) CleanupData(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Targets    []string `json:"targets"`
+		UjianID    string   `json:"ujianId"`
+		BankSoalID string   `json:"bankSoalId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Targets) == 0 {
+		response.Error(w, http.StatusBadRequest, "Pilih minimal 1 kategori data yang akan dibersihkan.")
+		return
+	}
+
+	targetSet := make(map[string]bool, len(req.Targets))
+	for _, t := range req.Targets {
+		targetSet[t] = true
+	}
+
+	summary := map[string]int64{
+		"sessions":  0,
+		"students":  0,
+		"classes":   0,
+		"questions": 0,
+	}
+
+	err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if targetSet["sessions"] {
+			q := tx.Where("1 = 1")
+			if req.UjianID != "" {
+				q = tx.Where("ujian_id = ?", req.UjianID)
+			}
+			res := q.Delete(&model.SesiUjian{})
+			if res.Error != nil {
+				return res.Error
+			}
+			summary["sessions"] = res.RowsAffected
+		}
+
+		if targetSet["students"] {
+			res := tx.Where("role = ?", model.RoleSiswa).Delete(&model.User{})
+			if res.Error != nil {
+				return res.Error
+			}
+			summary["students"] = res.RowsAffected
+		}
+
+		if targetSet["classes"] {
+			var emptyIDs []string
+			if err := tx.Model(&model.Kelas{}).
+				Where("NOT EXISTS (SELECT 1 FROM siswa_profiles sp WHERE sp.kelas_id = kelas.id)").
+				Pluck("id", &emptyIDs).Error; err != nil {
+				return err
+			}
+			if len(emptyIDs) > 0 {
+				if err := tx.Where("kelas_id IN ?", emptyIDs).Delete(&model.UjianKelas{}).Error; err != nil {
+					return err
+				}
+				res := tx.Where("id IN ?", emptyIDs).Delete(&model.Kelas{})
+				if res.Error != nil {
+					return res.Error
+				}
+				summary["classes"] = res.RowsAffected
+			}
+		}
+
+		if targetSet["questions"] {
+			q := tx.Where("1 = 1")
+			if req.BankSoalID != "" {
+				q = tx.Where("bank_soal_id = ?", req.BankSoalID)
+			}
+			res := q.Delete(&model.Soal{})
+			if res.Error != nil {
+				return res.Error
+			}
+			summary["questions"] = res.RowsAffected
+		}
+		return nil
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Gagal membersihkan data.")
+		return
+	}
+
+	if targetSet["questions"] && req.BankSoalID != "" && h.cache != nil {
+		h.cache.Delete("banksoal:soal:" + req.BankSoalID)
+	}
+	response.OK(w, http.StatusOK, "Pembersihan data selesai.", summary)
+}
